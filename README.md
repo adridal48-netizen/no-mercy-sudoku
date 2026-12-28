@@ -6,8 +6,8 @@ Sudoku without an easy mode, made for the iPhone browser.
 
 | Stage | What it takes | Help |
 | --- | --- | --- |
-| Hard | locked candidates, pairs, triples, quads | 3 lives, 3 hints |
-| Extreme | fish, XY/XYZ-wings, colouring | 3 lives, 1 hint |
+| Hard | locked candidates, pairs, triples, quads | 3 hints, mistakes are shown |
+| Extreme | fish, XY/XYZ-wings, colouring | 1 hint, mistakes are shown |
 | Hardcore | all of the above get stuck | none, and mistakes aren't shown |
 
 Every grid has exactly one solution. The game saves by itself, and after a win you can send a friend the same grid with your time.

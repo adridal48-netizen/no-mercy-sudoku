@@ -1,9 +1,9 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const STAGES = {
-  hard:     { name: 'Hard',     lives: 3, hints: 3, text: 'Pairs, triples, locked candidates. 3 lives, 3 hints.' },
-  extreme:  { name: 'Extreme',  lives: 3, hints: 1, text: 'X-wings, swordfish, colouring. 3 lives, 1 hint.' },
-  hardcore: { name: 'Hardcore', lives: 0, hints: 0, text: 'The nastiest grids. No hints, and it won\'t tell you when you\'re wrong.' },
+  hard:     { name: 'Hard',     checks: true,  hints: 3, text: 'Pairs, triples, locked candidates. 3 hints.' },
+  extreme:  { name: 'Extreme',  checks: true,  hints: 1, text: 'X-wings, swordfish, colouring. 1 hint.' },
+  hardcore: { name: 'Hardcore', checks: false, hints: 0, text: 'The nastiest grids. No hints, and it won\'t tell you when you\'re wrong.' },
 };
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('nms.' + k)) ?? d; } catch { return d; } },
@@ -56,7 +56,7 @@ function home() {
 function begin(stage, seed) {
   const go = () => {
     if (seed) { challenge = null; history.replaceState(null, '', location.pathname + location.search); }
-    play({ stage, seed: seed || 1 + ((Math.random() * 999999998) | 0), vals: null, notes: null, lives: STAGES[stage].lives, hints: STAGES[stage].hints, secs: 0, undo: [] });
+    play({ stage, seed: seed || 1 + ((Math.random() * 999999998) | 0), vals: null, notes: null, hints: STAGES[stage].hints, secs: 0, undo: [] });
   };
   if (!store.get('save', null)) return go();
   modal('', 'Drop your current game?', 'You still have one running. Starting a new one throws it away.', [['Start new', go], ['Keep it', home]]);
@@ -71,8 +71,8 @@ function play(s) {
 }
 function save() {
   if (!G || G.over) return;
-  const { stage, seed, vals, notes, lives, hints, secs, undo } = G;
-  store.set('save', { stage, seed, vals, notes, lives, hints, secs, undo: undo.slice(-60) });
+  const { stage, seed, vals, notes, hints, secs, undo } = G;
+  store.set('save', { stage, seed, vals, notes, hints, secs, undo: undo.slice(-60) });
 }
 
 /* ---------- board ---------- */
@@ -84,7 +84,7 @@ for (let i = 0; i < 81; i++) {
 }
 for (let d = 1; d < 10; d++) { const b = document.createElement('button'); b.onclick = () => put(d); $('pad').append(b); }
 const cells = [...$('board').children], pads = [...$('pad').children];
-const checks = () => STAGES[G.stage].lives > 0;
+const checks = () => STAGES[G.stage].checks;
 const wrong = i => checks() && G.vals[i] && G.vals[i] !== G.sol[i];
 const fixed = i => G.given[i] || (checks() && G.vals[i] === G.sol[i]);
 
@@ -98,7 +98,6 @@ function draw(pop = -1) {
   });
   pads.forEach((b, k) => { const n = 9 - G.vals.filter(x => x === k + 1).length; b.className = n <= 0 ? 'done' : ''; b.innerHTML = `${k + 1}<small>${Math.max(0, n)}</small>`; b.setAttribute('aria-label', `${k + 1}, ${Math.max(0, n)} left`); });
   const st = STAGES[G.stage];
-  $('lives').innerHTML = st.lives ? Array.from({ length: st.lives }, (_, k) => `<i class="${k < G.lives ? '' : 'gone'}"></i>`).join('') + `${G.lives} ${G.lives === 1 ? 'life' : 'lives'}` : 'No safety net';
   $('left').textContent = `${G.vals.filter(x => !x).length} to go`;
   $('time').textContent = clock(G.secs);
   $('undo').disabled = !G.undo.length; $('hint').disabled = !G.hints;
@@ -119,11 +118,7 @@ function put(d) {
 }
 function setCell(i, d) {
   G.vals[i] = d; G.notes[i] = 0;
-  if (wrong(i)) {
-    G.lives--; draw(i); save();
-    if (!G.lives) return lose();
-    return toast(G.lives === 1 ? 'Wrong. Last life.' : 'Wrong');
-  }
+  if (wrong(i)) { draw(i); save(); return toast('Wrong'); }
   for (let j = 0; j < 81; j++) if (j !== i && sees(i, j)) G.notes[j] &= ~(1 << d);
   draw(i); save();
   if (G.vals.every(Boolean)) {
@@ -155,7 +150,7 @@ function pause() {
   modal(clock(G.secs), 'Paused', 'The grid is hidden. No thinking for free.', [['Continue', resume], ['Restart this grid', again], ['Back to stages', home]]);
 }
 function resume() { $('modal').hidden = true; paused = false; last = Date.now(); }
-function again() { play({ stage: G.stage, seed: G.seed, lives: STAGES[G.stage].lives, hints: STAGES[G.stage].hints, secs: 0 }); }
+function again() { play({ stage: G.stage, seed: G.seed, hints: STAGES[G.stage].hints, secs: 0 }); }
 
 /* ---------- end ---------- */
 function finish() { G.over = true; store.set('save', null); }
@@ -168,10 +163,6 @@ function win() {
   confetti();
   const text = { hard: 'Warm-up done. Extreme is waiting.', extreme: 'Impressive. Now try it without a safety net.', hardcore: 'No hints, no help. Respect.' }[s];
   setTimeout(() => modal(clock(G.secs), record ? 'New best time' : 'Solved', text, [['Challenge a friend', share], ['Next grid', () => begin(s)], ['Back to stages', home]]), 900);
-}
-function lose() {
-  finish();
-  setTimeout(() => modal('', 'Out of lives', 'No mercy. That was the deal.', [['Try this grid again', again], ['New grid', () => begin(G.stage)], ['Back to stages', home]]), 500);
 }
 async function share() {
   const url = `${location.origin}${location.pathname}#${G.stage}-${G.seed}-${G.secs}`, text = `I solved this ${STAGES[G.stage].name} sudoku in ${clock(G.secs)}. Your turn.`;
